@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: restaurant_os
+      POSTGRES_USER: restaurant_os
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restaurant_os -d restaurant_os"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://restaurant_os:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/restaurant_os
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
+      BOOTSTRAP_SECRET: ${BOOTSTRAP_SECRET:?Set BOOTSTRAP_SECRET in .env}
+      TENANT_PROVISIONING_SECRET: ${TENANT_PROVISIONING_SECRET:?Set TENANT_PROVISIONING_SECRET in .env}
+      AUTH_ENFORCE: ${AUTH_ENFORCE:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      SUPPLIER_BANK_ENCRYPTION_KEY: ${SUPPLIER_BANK_ENCRYPTION_KEY:-}
+    ports: ["8000:8000"]
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    build: ./frontend
+    environment: {VITE_API_URL: "http://localhost:8000"}
+    ports: ["5173:5173"]
+    depends_on: [api]
+volumes:
+  postgres_data:
